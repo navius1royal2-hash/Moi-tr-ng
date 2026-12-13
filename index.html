@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trò chơi đố vui: Bạn biết gì về môi trường?</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Be Vietnam Pro -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Be Vietnam Pro"', 'sans-serif'],
+                    },
+                    colors: {
+                        forest: {
+                            900: '#1B4332',
+                            800: '#2D6A4F',
+                            700: '#40916C',
+                            500: '#52B788',
+                            300: '#95D5B2',
+                            100: '#D8F3DC',
+                            50: '#F2FAF5',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background: linear-gradient(135deg, #e8f5ee 0%, #f4faf7 50%, #dff2e7 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Hiệu ứng lá rơi/nổi nhẹ nhàng ở nền */
+        .bg-leaf {
+            position: fixed;
+            color: rgba(64, 145, 108, 0.08);
+            z-index: 0;
+            pointer-events: none;
+            animation: floatLeaf 15s infinite ease-in-out;
+        }
+
+        @keyframes floatLeaf {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-20px) rotate(10deg); }
+        }
+
+        /* Hiệu ứng chuyển cảnh mượt mà */
+        .fade-slide-in {
+            animation: fadeSlideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes fadeSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(16px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Tùy chỉnh trạng thái đáp án */
+        .option-btn {
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .option-btn:not(:disabled):hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px -4px rgba(27, 67, 50, 0.12);
+            border-color: #40916C;
+            background-color: #F2FAF5;
+        }
+
+        .option-btn:not(:disabled):active {
+            transform: translateY(0);
+        }
+
+        /* Đáp án đúng */
+        .option-correct {
+            background-color: #dcfce7 !important; /* green-100 */
+            border-color: #16a34a !important; /* green-600 */
+            color: #14532d !important; /* green-900 */
+            box-shadow: 0 4px 14px rgba(22, 163, 74, 0.25) !important;
+        }
+        .option-correct .option-badge {
+            background-color: #16a34a !important;
+            color: white !important;
+            border-color: #16a34a !important;
+        }
+
+        /* Đáp án sai */
+        .option-wrong {
+            background-color: #fee2e2 !important; /* red-100 */
+            border-color: #dc2626 !important; /* red-600 */
+            color: #7f1d1d !important; /* red-900 */
+            box-shadow: 0 4px 14px rgba(220, 38, 38, 0.2) !important;
+            animation: shake 0.4s ease-in-out;
+        }
+        .option-wrong .option-badge {
+            background-color: #dc2626 !important;
+            color: white !important;
+            border-color: #dc2626 !important;
+        }
+
+        /* Các đáp án còn lại khi đã khóa */
+        .option-dimmed {
+            opacity: 0.6;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            50% { transform: translateX(6px); }
+            75% { transform: translateX(-4px); }
+        }
+    </style>
+</head>
+<body class="font-sans text-slate-800 flex items-center justify-center p-4 sm:p-6 relative">
+
+    <!-- Họa tiết trang trí nền -->
+    <i class="fa-solid fa-leaf bg-leaf text-9xl top-10 left-10"></i>
+    <i class="fa-solid fa-seedling bg-leaf text-8xl bottom-12 right-12" style="animation-delay: -5s;"></i>
+    <i class="fa-solid fa-earth-americas bg-leaf text-[12rem] -bottom-10 -left-10" style="animation-delay: -9s;"></i>
+    <i class="fa-solid fa-recycle bg-leaf text-8xl top-16 right-20" style="animation-delay: -3s;"></i>
+
+    <!-- Container chính -->
+    <main class="w-full max-w-3xl relative z-10">
+        
+        <!-- 1. MÀN HÌNH BẮT ĐẦU (START SCREEN) -->
+        <section id="start-screen" class="bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border border-forest-100 overflow-hidden fade-slide-in">
+            <!-- Banner Header -->
+            <div class="bg-gradient-to-br from-forest-900 via-forest-800 to-forest-700 p-8 sm:p-12 text-center text-white relative overflow-hidden">
+                <div class="absolute inset-0 opacity-10 bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:20px_20px]"></div>
+                
+                <div class="inline-flex items-center justify-center w-24 h-24 rounded-full bg-white/15 backdrop-blur-sm border-2 border-white/30 mb-6 shadow-lg">
+                    <i class="fa-solid fa-earth-asia text-5xl text-forest-100 animate-pulse"></i>
+                </div>
+                
+                <div class="inline-block px-4 py-1.5 rounded-full bg-forest-500/30 border border-forest-300/40 text-forest-100 text-xs sm:text-sm font-bold tracking-wider uppercase mb-3">
+                    TRÒ CHƠI ĐỐ VUI KIẾN THỨC
+                </div>
+                
+                <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight mb-3">
+                    BẠN BIẾT GÌ VỀ MÔI TRƯỜNG?
+                </h1>
+                
+                <p class="text-forest-100 text-base sm:text-lg font-medium max-w-xl mx-auto">
+                    10 câu hỏi trắc nghiệm khám phá hành tinh xanh
+                </p>
+            </div>
+
+            <!-- Nội dung giới thiệu -->
+            <div class="p-6 sm:p-10 text-center">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8 text-left">
+                    <div class="bg-forest-50 p-4 rounded-2xl border border-forest-100 flex items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-xl bg-forest-700 text-white flex items-center justify-center shrink-0 text-lg">
+                            <i class="fa-solid fa-list-check"></i>
+                        </div>
+                        <div>
+                            <div class="font-bold text-forest-900 text-sm">10 Câu hỏi</div>
+                            <div class="text-xs text-slate-600">Kiến thức môi trường</div>
+                        </div>
+                    </div>
+                    <div class="bg-forest-50 p-4 rounded-2xl border border-forest-100 flex items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-xl bg-forest-700 text-white flex items-center justify-center shrink-0 text-lg">
+                            <i class="fa-solid fa-lightbulb"></i>
+                        </div>
+                        <div>
+                            <div class="font-bold text-forest-900 text-sm">Giải thích chi tiết</div>
+                            <div class="text-xs text-slate-600">Hiểu sâu sau mỗi câu</div>
+                        </div>
+                    </div>
+                    <div class="bg-forest-50 p-4 rounded-2xl border border-forest-100 flex items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-xl bg-forest-700 text-white flex items-center justify-center shrink-0 text-lg">
+                            <i class="fa-solid fa-seedling"></i>
+                        </div>
+                        <div>
+                            <div class="font-bold text-forest-900 text-sm">Sống xanh</div>
+                            <div class="text-xs text-slate-600">Chung tay bảo vệ Trái Đất</div>
+                        </div>
+                    </div>
+                </div>
+
+                <button id="start-btn" onclick="startQuiz()" class="w-full sm:w-auto px-10 py-4 bg-gradient-to-r from-forest-800 to-forest-700 hover:from-forest-900 hover:to-forest-800 text-white font-bold text-lg rounded-2xl shadow-lg shadow-forest-700/30 transition-all duration-200 transform hover:-translate-y-0.5 active:translate-y-0 flex items-center justify-center gap-3 mx-auto cursor-pointer">
+                    <span>Bắt đầu chơi</span>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- 2. MÀN HÌNH CÂU HỎI (QUIZ SCREEN) -->
+        <section id="quiz-screen" class="hidden bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border border-forest-100 overflow-hidden">
+            <!-- Top Bar: Tiến trình & Điểm số -->
+            <div class="bg-forest-900 text-white px-6 py-4 sm:px-8 sm:py-5">
+                <div class="flex items-center justify-between gap-4 mb-3">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-8 h-8 rounded-lg bg-forest-700 flex items-center justify-center text-sm font-bold">
+                            <i class="fa-solid fa-leaf"></i>
+                        </span>
+                        <span id="question-counter" class="font-bold text-base sm:text-lg tracking-wide">
+                            Câu 1/10
+                        </span>
+                    </div>
+                    
+                    <div class="flex items-center gap-2 bg-forest-800/80 border border-forest-700 px-4 py-1.5 rounded-full">
+                        <i class="fa-solid fa-star text-amber-400 text-sm"></i>
+                        <span class="text-sm font-semibold text-forest-100">Điểm:</span>
+                        <span id="score-display" class="font-extrabold text-white text-base">0</span>
+                    </div>
+                </div>
+
+                <!-- Thanh tiến trình -->
+                <div class="w-full bg-forest-800 rounded-full h-2.5 overflow-hidden">
+                    <div id="progress-bar" class="bg-gradient-to-r from-forest-300 to-emerald-400 h-2.5 rounded-full transition-all duration-500 ease-out" style="width: 10%;"></div>
+                </div>
+            </div>
+
+            <!-- Nội dung câu hỏi -->
+            <div id="question-container" class="p-6 sm:p-8 md:p-10">
+                <!-- Icon chủ đề câu hỏi & Tiêu đề câu hỏi -->
+                <div class="flex items-start gap-4 mb-7">
+                    <div id="question-icon-box" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-forest-100 text-forest-800 flex items-center justify-center shrink-0 text-xl sm:text-2xl shadow-sm border border-forest-200">
+                        <i id="question-icon" class="fa-solid fa-earth-americas"></i>
+                    </div>
+                    <h2 id="question-text" class="text-lg sm:text-2xl font-bold text-forest-900 leading-snug pt-1">
+                        <!-- Nội dung câu hỏi sẽ render ở đây -->
+                    </h2>
+                </div>
+
+                <!-- Danh sách 4 đáp án A, B, C, D -->
+                <div id="options-list" class="space-y-3.5">
+                    <!-- Các nút đáp án sẽ render ở đây -->
+                </div>
+
+                <!-- Khung giải thích sau khi chọn đáp án -->
+                <div id="explanation-box" class="hidden mt-6 p-4 sm:p-5 rounded-2xl border-l-4 transition-all duration-300">
+                    <div class="flex items-start gap-3">
+                        <div id="explanation-icon" class="mt-0.5 text-xl shrink-0"></div>
+                        <div>
+                            <div id="explanation-status" class="font-bold text-sm uppercase tracking-wider mb-1"></div>
+                            <p id="explanation-text" class="text-slate-700 font-medium text-sm sm:text-base leading-relaxed"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Nút điều hướng Câu tiếp theo / Xem kết quả -->
+                <div id="next-btn-wrapper" class="hidden mt-7 flex justify-end">
+                    <button id="next-btn" onclick="nextQuestion()" class="w-full sm:w-auto px-8 py-3.5 bg-gradient-to-r from-forest-800 to-forest-700 hover:from-forest-900 hover:to-forest-800 text-white font-bold text-base rounded-2xl shadow-lg shadow-forest-700/25 transition-all duration-200 flex items-center justify-center gap-2.5 cursor-pointer">
+                        <span id="next-btn-text">Câu tiếp theo</span>
+                        <i id="next-btn-icon" class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. MÀN HÌNH KẾT THÚC (RESULT SCREEN) -->
+        <section id="result-screen" class="hidden bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border border-forest-100 overflow-hidden text-center">
+            <div class="bg-gradient-to-br from-forest-900 via-forest-800 to-forest-700 p-8 sm:p-10 text-white relative">
+                <div class="inline-flex items-center justify-center w-24 h-24 rounded-full bg-white/15 backdrop-blur-sm border-2 border-white/30 mb-5 shadow-xl">
+                    <i class="fa-solid fa-trophy text-5xl text-amber-300"></i>
+                </div>
+                
+                <div class="inline-block px-4 py-1 rounded-full bg-emerald-400/20 border border-emerald-300/40 text-emerald-100 text-xs sm:text-sm font-bold tracking-wider uppercase mb-2">
+                    HOÀN THÀNH THỬ THÁCH
+                </div>
+                
+                <h2 class="text-2xl sm:text-4xl font-extrabold tracking-tight mb-3">
+                    CHÚC MỪNG CÁC BẠN!
+                </h2>
+                
+                <p class="text-forest-100 text-base sm:text-lg font-medium max-w-lg mx-auto">
+                    Chung tay hành động hôm nay vì một hành tinh xanh ngày mai
+                </p>
+            </div>
+
+            <div class="p-8 sm:p-10">
+                <!-- Hiển thị điểm số tổng kết -->
+                <div class="max-w-sm mx-auto bg-forest-50 border-2 border-forest-200 rounded-3xl p-6 mb-8 shadow-inner">
+                    <div class="text-sm font-bold text-forest-700 uppercase tracking-wider mb-1">
+                        Tổng số câu trả lời đúng
+                    </div>
+                    <div class="flex items-baseline justify-center gap-1 my-2">
+                        <span id="final-score" class="text-5xl sm:text-6xl font-extrabold text-forest-900">0</span>
+                        <span class="text-2xl sm:text-3xl font-bold text-forest-700">/10</span>
+                    </div>
+                    <p id="result-feedback" class="text-sm font-medium text-slate-600 mt-2"></p>
+                </div>
+
+                <button onclick="restartQuiz()" class="w-full sm:w-auto px-10 py-4 bg-gradient-to-r from-forest-800 to-forest-700 hover:from-forest-900 hover:to-forest-800 text-white font-bold text-lg rounded-2xl shadow-lg shadow-forest-700/30 transition-all duration-200 transform hover:-translate-y-0.5 active:translate-y-0 flex items-center justify-center gap-3 mx-auto cursor-pointer">
+                    <i class="fa-solid fa-rotate-right"></i>
+                    <span>Chơi lại</span>
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // Dữ liệu 10 câu hỏi nguyên văn 100% từ tài liệu
+        const quizData = [
+            {
+                question: "1. Môi trường bao gồm những yếu tố nào?",
+                options: [
+                    { key: "A", text: "Chỉ có cây xanh và động vật." },
+                    { key: "B", text: "Không khí, nước, đất, sinh vật và các yếu tố xung quanh con người." },
+                    { key: "C", text: "Chỉ có nhà cửa và đường phố." },
+                    { key: "D", text: "Chỉ có sông, hồ và biển." }
+                ],
+                correct: "B",
+                explanation: "Chính xác! Không khí, nước, đất, sinh vật và các yếu tố xung quanh con người.",
+                icon: "fa-earth-asia"
+            },
+            {
+                question: "2. Hành động nào sau đây gây ô nhiễm môi trường?",
+                options: [
+                    { key: "A", text: "Trồng cây xanh." },
+                    { key: "B", text: "Bỏ rác đúng nơi quy định." },
+                    { key: "C", text: "Vứt túi ni-lông xuống sông." },
+                    { key: "D", text: "Tiết kiệm nước." }
+                ],
+                correct: "C",
+                explanation: "Làm tắc nghẽn dòng chảy và hại sinh vật nước",
+                icon: "fa-triangle-exclamation"
+            },
+            {
+                question: "3. Chai nhựa sạch có thể được xếp vào nhóm nào?",
+                options: [
+                    { key: "A", text: "Chất thải tái chế." },
+                    { key: "B", text: "Chất thải thực phẩm." },
+                    { key: "C", text: "Chất thải nguy hại." },
+                    { key: "D", text: "Chất thải y tế." }
+                ],
+                correct: "A",
+                explanation: "Chai nhựa sạch có thể thu gom để tái chế thành nhiều sản phẩm hữu ích.",
+                icon: "fa-recycle"
+            },
+            {
+                question: "4. Vỏ chuối, rau củ thừa thuộc nhóm rác nào?",
+                options: [
+                    { key: "A", text: "Rác tái chế." },
+                    { key: "B", text: "Rác thực phẩm, hữu cơ." },
+                    { key: "C", text: "Rác nguy hại." },
+                    { key: "D", text: "Rác điện tử." }
+                ],
+                correct: "B",
+                explanation: "Dễ phân hủy sinh học và có thể ủ làm phân bón",
+                icon: "fa-apple-whole"
+            },
+            {
+                question: "5. Pin đã qua sử dụng nên được xử lý như thế nào?",
+                options: [
+                    { key: "A", text: "Vứt xuống cống." },
+                    { key: "B", text: "Bỏ chung với thức ăn thừa." },
+                    { key: "C", text: "Thu gom riêng tại điểm tiếp nhận phù hợp." },
+                    { key: "D", text: "Đốt cùng rác sinh hoạt." }
+                ],
+                correct: "C",
+                explanation: "Pin chứa kim loại nặng độc hại, cần xử lý riêng biệt để bảo vệ đất và nước.",
+                icon: "fa-battery-half"
+            },
+            {
+                question: "6. Vì sao chúng ta nên hạn chế sử dụng túi ni-lông?",
+                options: [
+                    { key: "A", text: "Vì túi ni-lông khó phân hủy và gây ô nhiễm môi trường." },
+                    { key: "B", text: "Vì túi ni-lông quá nhẹ." },
+                    { key: "C", text: "Vì túi ni-lông không có màu sắc đẹp." },
+                    { key: "D", text: "Vì túi ni-lông không thể đựng đồ." }
+                ],
+                correct: "A",
+                explanation: "Túi ni-lông mất hàng trăm năm để phân hủy ngoài tự nhiên",
+                icon: "fa-bag-shopping"
+            },
+            {
+                question: "7. Hành động nào giúp giảm lượng rác thải nhựa?",
+                options: [
+                    { key: "A", text: "Sử dụng chai nhựa một lần mỗi ngày." },
+                    { key: "B", text: "Dùng bình nước cá nhân và túi sử dụng nhiều lần." },
+                    { key: "C", text: "Vứt chai nhựa sau khi uống." },
+                    { key: "D", text: "Sử dụng nhiều đồ nhựa hơn." }
+                ],
+                correct: "B",
+                explanation: "Thói quen sống xanh mỗi ngày giúp cắt giảm đáng kể rác nhựa dùng một lần.",
+                icon: "fa-bottle-water"
+            },
+            {
+                question: "8. Nếu nhìn thấy bạn vứt rác bừa bãi, em sẽ làm gì?",
+                options: [
+                    { key: "A", text: "Làm theo bạn." },
+                    { key: "B", text: "Không quan tâm." },
+                    { key: "C", text: "Nhắc nhở bạn và hướng dẫn bỏ rác đúng nơi quy định." },
+                    { key: "D", text: "Tranh cãi với bạn." }
+                ],
+                correct: "C",
+                explanation: "Lan tỏa ý thức văn minh bằng thái độ lịch sự, thân thiện",
+                icon: "fa-hands-holding-circle"
+            },
+            {
+                question: "9. Ba nguyên tắc 3R trong bảo vệ môi trường là gì?",
+                options: [
+                    { key: "A", text: "Reduce – Reuse – Recycle." },
+                    { key: "B", text: "Read – Run – Relax." },
+                    { key: "C", text: "Remove – Return – Repeat." },
+                    { key: "D", text: "Repair – Replace – Remove." }
+                ],
+                correct: "A",
+                explanation: "- Tiết giảm (Reduce) - Tái sử dụng (Reuse) - Tái chế (Recycle).",
+                icon: "fa-arrows-spin"
+            },
+            {
+                question: "10. Học sinh có thể làm gì để xây dựng trường học xanh – sạch – đẹp?",
+                options: [
+                    { key: "A", text: "Vứt rác đúng nơi quy định." },
+                    { key: "B", text: "Phân loại rác tại nguồn." },
+                    { key: "C", text: "Chăm sóc cây xanh, tiết kiệm điện nước." },
+                    { key: "D", text: "Tất cả các đáp án trên." }
+                ],
+                correct: "D",
+                explanation: "Mỗi hành động nhỏ góp phần tạo nên ngôi trường xanh – sạch – đẹp",
+                icon: "fa-school"
+            }
+        ];
+
+        // Biến trạng thái trò chơi
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let isAnswered = false;
+
+        // Các phần tử DOM
+        const startScreen = document.getElementById('start-screen');
+        const quizScreen = document.getElementById('quiz-screen');
+        const resultScreen = document.getElementById('result-screen');
+
+        const questionCounter = document.getElementById('question-counter');
+        const scoreDisplay = document.getElementById('score-display');
+        const progressBar = document.getElementById('progress-bar');
+
+        const questionContainer = document.getElementById('question-container');
+        const questionIcon = document.getElementById('question-icon');
+        const questionText = document.getElementById('question-text');
+        const optionsList = document.getElementById('options-list');
+
+        const explanationBox = document.getElementById('explanation-box');
+        const explanationIcon = document.getElementById('explanation-icon');
+        const explanationStatus = document.getElementById('explanation-status');
+        const explanationText = document.getElementById('explanation-text');
+
+        const nextBtnWrapper = document.getElementById('next-btn-wrapper');
+        const nextBtnText = document.getElementById('next-btn-text');
+        const nextBtnIcon = document.getElementById('next-btn-icon');
+
+        // Bắt đầu chơi
+        function startQuiz() {
+            currentQuestionIndex = 0;
+            score = 0;
+            scoreDisplay.textContent = score;
+            
+            startScreen.classList.add('hidden');
+            resultScreen.classList.add('hidden');
+            quizScreen.classList.remove('hidden');
+            quizScreen.classList.add('fade-slide-in');
+
+            renderQuestion();
+        }
+
+        // Hiển thị câu hỏi hiện tại
+        function renderQuestion() {
+            isAnswered = false;
+            const currentData = quizData[currentQuestionIndex];
+
+            // Cập nhật tiến trình
+            const questionNum = currentQuestionIndex + 1;
+            questionCounter.textContent = `Câu ${questionNum}/${quizData.length}`;
+            progressBar.style.width = `${(questionNum / quizData.length) * 100}%`;
+
+            // Hiệu ứng chuyển câu hỏi
+            questionContainer.classList.remove('fade-slide-in');
+            void questionContainer.offsetWidth; // Trigger reflow
+            questionContainer.classList.add('fade-slide-in');
+
+            // Cập nhật icon và câu hỏi
+            questionIcon.className = `fa-solid ${currentData.icon}`;
+            questionText.textContent = currentData.question;
+
+            // Ẩn khung giải thích và nút tiếp theo
+            explanationBox.classList.add('hidden');
+            nextBtnWrapper.classList.add('hidden');
+
+            // Render 4 nút đáp án
+            optionsList.innerHTML = '';
+            currentData.options.forEach(opt => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.dataset.key = opt.key;
+                button.className = 'option-btn w-full text-left p-4 sm:p-5 rounded-2xl border-2 border-slate-200 bg-white flex items-center justify-between gap-4 cursor-pointer group';
+                
+                button.innerHTML = `
+                    <div class="flex items-center gap-3.5 sm:gap-4">
+                        <span class="option-badge w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-forest-50 border border-forest-200 text-forest-800 font-extrabold text-base flex items-center justify-center shrink-0 transition-colors group-hover:bg-forest-700 group-hover:text-white group-hover:border-forest-700">
+                            ${opt.key}
+                        </span>
+                        <span class="font-semibold text-slate-800 text-base sm:text-lg leading-snug">
+                            ${opt.text}
+                        </span>
+                    </div>
+                    <span class="status-icon text-xl shrink-0 hidden"></span>
+                `;
+
+                button.addEventListener('click', () => handleSelectOption(opt.key, button));
+                optionsList.appendChild(button);
+            });
+        }
+
+        // Xử lý khi người dùng chọn một đáp án
+        function handleSelectOption(selectedKey, selectedButton) {
+            if (isAnswered) return; // Khóa không cho chọn lại
+            isAnswered = true;
+
+            const currentData = quizData[currentQuestionIndex];
+            const isCorrect = selectedKey === currentData.correct;
+            const allButtons = optionsList.querySelectorAll('button');
+
+            // Khóa tất cả các nút
+            allButtons.forEach(btn => {
+                btn.disabled = true;
+                btn.classList.remove('cursor-pointer', 'hover:border-forest-700');
+                btn.classList.add('cursor-default');
+
+                const btnKey = btn.dataset.key;
+                const statusIconEl = btn.querySelector('.status-icon');
+
+                if (btnKey === currentData.correct) {
+                    // Đáp án đúng luôn chuyển sang màu XANH LÁ nổi bật kèm icon ✓
+                    btn.classList.add('option-correct');
+                    statusIconEl.innerHTML = '<i class="fa-solid fa-circle-check text-green-600"></i>';
+                    statusIconEl.classList.remove('hidden');
+                } else if (btnKey === selectedKey && !isCorrect) {
+                    // Nếu chọn sai, ô vừa chọn chuyển sang màu ĐỎ nổi bật kèm icon ✕
+                    btn.classList.add('option-wrong');
+                    statusIconEl.innerHTML = '<i class="fa-solid fa-circle-xmark text-red-600"></i>';
+                    statusIconEl.classList.remove('hidden');
+                } else {
+                    // Làm mờ nhẹ các đáp án không liên quan
+                    btn.classList.add('option-dimmed');
+                }
+            });
+
+            // Cập nhật điểm nếu trả lời đúng
+            if (isCorrect) {
+                score++;
+                scoreDisplay.textContent = score;
+            }
+
+            // Hiển thị khung giải thích
+            showExplanation(isCorrect, currentData);
+
+            // Cập nhật text nút tiếp theo (Câu 10 -> Xem kết quả)
+            if (currentQuestionIndex === quizData.length - 1) {
+                nextBtnText.textContent = "Xem kết quả";
+                nextBtnIcon.className = "fa-solid fa-flag-checkered";
+            } else {
+                nextBtnText.textContent = "Câu tiếp theo";
+                nextBtnIcon.className = "fa-solid fa-arrow-right";
+            }
+
+            nextBtnWrapper.classList.remove('hidden');
+            nextBtnWrapper.classList.add('fade-slide-in');
+        }
+
+        // Hiển thị hộp giải thích chi tiết
+        function showExplanation(isCorrect, questionData) {
+            explanationBox.classList.remove('hidden', 'bg-green-50', 'border-green-500', 'bg-amber-50', 'border-amber-500');
+            explanationBox.classList.add('fade-slide-in');
+
+            if (isCorrect) {
+                explanationBox.classList.add('bg-green-50', 'border-green-500');
+                explanationIcon.innerHTML = '<i class="fa-solid fa-circle-check text-green-600"></i>';
+                explanationStatus.textContent = `ĐÁP ÁN ĐÚNG: ${questionData.correct}`;
+                explanationStatus.className = 'font-bold text-sm uppercase tracking-wider mb-1 text-green-800';
+            } else {
+                explanationBox.classList.add('bg-amber-50', 'border-amber-500');
+                explanationIcon.innerHTML = '<i class="fa-solid fa-lightbulb text-amber-600"></i>';
+                explanationStatus.textContent = `CHƯA CHÍNH XÁC! ĐÁP ÁN ĐÚNG LÀ: ${questionData.correct}`;
+                explanationStatus.className = 'font-bold text-sm uppercase tracking-wider mb-1 text-amber-800';
+            }
+
+            explanationText.textContent = questionData.explanation;
+        }
+
+        // Chuyển sang câu tiếp theo hoặc màn hình kết quả
+        function nextQuestion() {
+            if (currentQuestionIndex < quizData.length - 1) {
+                currentQuestionIndex++;
+                renderQuestion();
+            } else {
+                showResultScreen();
+            }
+        }
+
+        // Hiển thị màn hình kết thúc
+        function showResultScreen() {
+            quizScreen.classList.add('hidden');
+            resultScreen.classList.remove('hidden');
+            resultScreen.classList.add('fade-slide-in');
+
+            document.getElementById('final-score').textContent = score;
+            
+            const feedbackEl = document.getElementById('result-feedback');
+            if (score === 10) {
+                feedbackEl.textContent = "Tuyệt vời! Bạn là một đại sứ môi trường thực thụ!";
+            } else if (score >= 7) {
+                feedbackEl.textContent = "Rất tốt! Bạn có kiến thức bảo vệ môi trường rất vững vàng.";
+            } else if (score >= 5) {
+                feedbackEl.textContent = "Khá lắm! Hãy tiếp tục tìm hiểu thêm để sống xanh mỗi ngày nhé.";
+            } else {
+                feedbackEl.textContent = "Cố gắng lên! Chơi lại để ghi nhớ thêm nhiều kiến thức bảo vệ hành tinh xanh nhé.";
+            }
+
+            // Hiệu ứng pháo giấy chúc mừng
+            if (typeof confetti === 'function') {
+                confetti({
+                    particleCount: 90,
+                    spread: 70,
+                    origin: { y: 0.6 },
+                    colors: ['#1B4332', '#2D6A4F', '#40916C', '#52B788', '#FBBF24']
+                });
+            }
+        }
+
+        // Chơi lại từ đầu
+        function restartQuiz() {
+            startQuiz();
+        }
+    </script>
+</body>
+</html>
